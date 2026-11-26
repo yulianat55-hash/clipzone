@@ -233,4 +233,78 @@ document.getElementById("check").addEventListener("click",()=>{
 });
 </script>
 </body>
+  <script>
+const analyzeButton=document.createElement("button");
+analyzeButton.textContent="🔎 BUSCAR MEJORES MOMENTOS";
+document.getElementById("create").insertAdjacentElement("afterend",analyzeButton);
+
+const suggestions=document.createElement("div");
+suggestions.className="note";
+analyzeButton.insertAdjacentElement("afterend",suggestions);
+
+analyzeButton.addEventListener("click",async()=>{
+  const fileInput=document.getElementById("file");
+  if(!fileInput.files.length){
+    suggestions.textContent="Primero sube un video.";
+    return;
+  }
+
+  const selected=fileInput.files[0];
+  analyzeButton.disabled=true;
+  suggestions.textContent="Analizando el sonido... espera un momento.";
+
+  try{
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    const ctx=new AudioCtx();
+    const buffer=await ctx.decodeAudioData(await selected.arrayBuffer());
+    const data=buffer.getChannelData(0);
+    const step=Math.floor(buffer.sampleRate*0.5);
+    let moments=[];
+
+    for(let i=0;i<data.length;i+=step){
+      let sum=0;
+      const limit=Math.min(i+step,data.length);
+      for(let j=i;j<limit;j++)sum+=data[j]*data[j];
+      const volume=Math.sqrt(sum/(limit-i));
+      moments.push({time:i/buffer.sampleRate,volume});
+    }
+
+    const average=moments.reduce((s,m)=>s+m.volume,0)/moments.length;
+    const candidates=moments
+      .filter(m=>m.volume>average*1.8 && m.volume>0.025)
+      .sort((a,b)=>b.volume-a.volume);
+
+    const chosen=[];
+    for(const m of candidates){
+      if(chosen.every(c=>Math.abs(c.time-m.time)>12)){
+        chosen.push(m);
+      }
+      if(chosen.length===5)break;
+    }
+
+    suggestions.innerHTML="";
+    if(!chosen.length){
+      suggestions.textContent="No encontramos picos de sonido claros. Prueba con otro video.";
+    }else{
+      suggestions.innerHTML="<p>Momentos sugeridos:</p>";
+      chosen.sort((a,b)=>a.time-b.time).forEach((m,index)=>{
+        const button=document.createElement("button");
+        const seconds=Math.max(0,m.time-5);
+        button.textContent="Momento "+(index+1)+" — "+Math.floor(m.time)+" segundos";
+        button.onclick=()=>{
+          start.value=seconds;
+          end.value=Math.min(seconds+15,video.duration);
+          video.currentTime=seconds;
+          video.play();
+        };
+        suggestions.appendChild(button);
+      });
+    }
+    await ctx.close();
+  }catch(error){
+    suggestions.textContent="No se pudo analizar este video. Prueba con uno más corto.";
+  }
+  analyzeButton.disabled=false;
+});
+</script>
 </html>
