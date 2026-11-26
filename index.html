@@ -37,17 +37,13 @@ a{color:#d5b7ff}
 
 <section class="card">
 <h2>✂️ 2. Crear tu clip</h2>
-<p class="note">Elige el segundo donde empieza y termina tu clip.</p>
-
+<p class="note">Elige dónde empieza y termina tu clip.</p>
 <label>Inicio (segundos)</label>
 <input type="number" id="start" min="0" step="0.1" value="0">
-
 <label>Final (segundos)</label>
 <input type="number" id="end" min="0" step="0.1" value="15">
-
 <button id="create">CREAR CLIP</button>
 <p id="status" class="note">Selecciona un video para comenzar.</p>
-
 <div id="result">
 <h3>¡Tu clip está listo!</h3>
 <a id="download" download="clipzone.webm">⬇️ DESCARGAR MI CLIP</a>
@@ -82,9 +78,11 @@ const start=document.getElementById("start");
 const end=document.getElementById("end");
 const status=document.getElementById("status");
 let fileURL=null;
+let outputURL=null;
 
 file.addEventListener("change",()=>{
   if(!file.files.length)return;
+
   if(fileURL)URL.revokeObjectURL(fileURL);
   fileURL=URL.createObjectURL(file.files[0]);
   video.src=fileURL;
@@ -114,58 +112,50 @@ document.getElementById("create").addEventListener("click",async()=>{
     return;
   }
 
-  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){
-    status.textContent="Tu navegador no permite crear clips con esta herramienta. Prueba con Chrome actualizado.";
+  if(typeof video.captureStream!=="function"){
+    status.textContent="Este navegador no permite capturar el audio y video juntos. Prueba con Chrome actualizado.";
     return;
   }
-
-  const canvas=document.createElement("canvas");
-  canvas.width=video.videoWidth;
-  canvas.height=video.videoHeight;
-  const ctx=canvas.getContext("2d");
-
-  const source=video.captureStream?
-    video.captureStream():
-    video.mozCaptureStream();
-
-  if(!source){
-    status.textContent="No se pudo acceder al audio del video.";
-    return;
-  }
-
-  const canvasStream=canvas.captureStream(30);
-  const tracks=[
-    ...canvasStream.getVideoTracks(),
-    ...source.getAudioTracks()
-  ];
-  const combined=new MediaStream(tracks);
 
   const types=[
     "video/webm;codecs=vp9,opus",
     "video/webm;codecs=vp8,opus",
     "video/webm"
   ];
-
   const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+
   if(!mime){
-    status.textContent="Este navegador no admite el formato de grabación.";
+    status.textContent="Tu navegador no admite este formato de grabación.";
     return;
   }
 
-  status.textContent="Preparando tu clip...";
+  status.textContent="Preparando el recorte...";
+  document.getElementById("result").style.display="none";
+
+  let stream;
+  let recorder;
 
   try{
     video.pause();
 
     if(Math.abs(video.currentTime-a)>0.05){
-      await new Promise(resolve=>{
-        video.addEventListener("seeked",resolve,{once:true});
+      await new Promise((resolve,reject)=>{
+        const done=()=>resolve();
+        video.addEventListener("seeked",done,{once:true});
         video.currentTime=a;
+        setTimeout(()=>reject(new Error("No se pudo buscar el inicio")),10000);
       });
     }
 
+    // Capturamos el audio y el video originales juntos.
+    stream=video.captureStream();
+
+    if(!stream.getVideoTracks().length){
+      throw new Error("No se encontró la pista de video");
+    }
+
+    recorder=new MediaRecorder(stream,{mimeType:mime});
     const chunks=[];
-    const recorder=new MediaRecorder(combined,{mimeType:mime});
 
     recorder.ondataavailable=e=>{
       if(e.data.size>0)chunks.push(e.data);
@@ -173,44 +163,47 @@ document.getElementById("create").addEventListener("click",async()=>{
 
     recorder.onstop=()=>{
       const blob=new Blob(chunks,{type:mime});
-      const url=URL.createObjectURL(blob);
+
+      if(outputURL)URL.revokeObjectURL(outputURL);
+      outputURL=URL.createObjectURL(blob);
+
       const download=document.getElementById("download");
-      download.href=url;
+      download.href=outputURL;
       download.download="clipzone.webm";
-      document.getElementById("output").src=url;
+      document.getElementById("output").src=outputURL;
       document.getElementById("result").style.display="block";
-      status.textContent="¡Clip creado correctamente!";
-      canvasStream.getTracks().forEach(t=>t.stop());
-      source.getTracks().forEach(t=>t.stop());
+      status.textContent="¡Clip creado! Revisa que el audio esté sincronizado.";
+
+      stream.getTracks().forEach(t=>t.stop());
     };
 
-    let animation;
-    function draw(){
-      if(video.readyState>=2){
-        ctx.drawImage(video,0,0,canvas.width,canvas.height);
-      }
-      if(!recorder.state||recorder.state!=="recording")return;
-      animation=requestAnimationFrame(draw);
-    }
+    recorder.onerror=()=>{
+      status.textContent="Ocurrió un error al grabar. Intenta de nuevo.";
+      stream.getTracks().forEach(t=>t.stop());
+    };
 
     recorder.start(250);
-    draw();
-
     await video.play();
 
-    const stopTimer=setInterval(()=>{
+    status.textContent="Creando clip sin separar el audio del video...";
+
+    const stopWhenReady=()=>{
       if(video.currentTime>=b||video.ended){
-        clearInterval(stopTimer);
-        cancelAnimationFrame(animation);
         video.pause();
+        video.removeEventListener("timeupdate",stopWhenReady);
         if(recorder.state==="recording")recorder.stop();
       }
-    },100);
+    };
 
-    status.textContent="Creando tu clip. No cierres esta página...";
+    video.addEventListener("timeupdate",stopWhenReady);
+    video.addEventListener("ended",stopWhenReady);
+
   }catch(error){
-    status.textContent="No se pudo crear el clip. Intenta con un video más corto.";
+    if(recorder&&recorder.state==="recording")recorder.stop();
+    else if(stream)stream.getTracks().forEach(t=>t.stop());
+
     video.pause();
+    status.textContent="No se pudo crear el clip en este navegador. Intenta nuevamente.";
   }
 });
 
@@ -232,7 +225,7 @@ document.getElementById("check").addEventListener("click",()=>{
       url.hostname===d||url.hostname.endsWith("."+d));
 
     result.textContent=valid?
-      "Enlace reconocido. La conexión para obtener y procesar el video todavía está pendiente.":
+      "Enlace reconocido. La conexión para procesarlo todavía está pendiente.":
       "Plataforma no reconocida.";
   }catch(e){
     result.textContent="Enlace no válido.";
