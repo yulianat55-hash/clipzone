@@ -1,0 +1,75 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CLIPZONE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100e19;color:white;font-family:Arial,sans-serif}
+header{background:#191528;padding:22px}
+.logo{font-size:30px;font-weight:bold;color:#a98aff}
+main{max-width:700px;margin:auto;padding:20px}
+h1{font-size:30px}
+p{color:#c5bfd2;line-height:1.5}
+.panel{background:#201b30;border:1px solid #493b62;border-radius:16px;padding:20px;margin-top:20px}
+.upload{border:2px dashed #9067e9;border-radius:14px;padding:30px;text-align:center}
+button,.button{background:#8256ed;color:white;padding:13px 20px;border:0;border-radius:10px;font-weight:bold;cursor:pointer}
+input{margin-top:15px;max-width:100%}
+video{width:100%;margin-top:20px;border-radius:12px}
+.features{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.feature{background:#302744;padding:15px;border-radius:12px}
+footer{text-align:center;padding:30px;color:#999}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">✂ CLIPZONE</div>
+<p>Tu estudio personal de clips con IA</p>
+</header>
+<main>
+<h1>¡Crea clips increíbles!</h1>
+<p>Convierte tus videos largos en contenido para TikTok, Reels y Shorts.</p>
+
+<section class="panel">
+<h3>🎬 Selecciona tu video</h3>
+<div class="upload">
+<p>Sube un video desde tu celular</p>
+<input type="file" id="videoFile" accept="video/*">
+<p id="status">Esperando video...</p>
+</div>
+<video id="preview" controls playsinline hidden></video>
+</section>
+
+<section class="panel">
+<h3>✨ Herramientas de Clipzone</h3>
+<div class="features">
+<div class="feature">🎯<br><b>Mejores momentos</b></div>
+<div class="feature">😂<br><b>Momentos graciosos</b></div>
+<div class="feature">💬<br><b>Subtítulos IA</b></div>
+<div class="feature">📱<br><b>Formato vertical</b></div>
+<div class="feature">✂️<br><b>Cortes automáticos</b></div>
+<div class="feature">⬇️<br><b>Descargar clips</b></div>
+</div>
+<p>Próximamente: conexión con inteligencia artificial para analizar y recortar videos.</p>
+</section>
+<footer>CLIPZONE STUDIO © 2026</footer>
+</main>
+<script>
+const input=document.getElementById('videoFile');
+const video=document.getElementById('preview');
+const status=document.getElementById('status');
+let oldURL;
+input.addEventListener('change',()=>{
+const file=input.files[0];
+if(!file)return;
+if(oldURL)URL.revokeObjectURL(oldURL);
+oldURL=URL.createObjectURL(file);
+video.src=oldURL;
+video.hidden=false;
+status.textContent="Video seleccionado: "+file.name;
+});
+</script>
+</body>
+</html>
