@@ -1,106 +1,243 @@
 
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clipzone</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#100d1b;color:white;font-family:Arial,sans-serif;padding:22px}
+body{margin:0;padding:20px;background:#100d1b;color:white;font-family:Arial}
 main{max-width:650px;margin:auto}
-header{text-align:center;padding:25px 10px}
+header{text-align:center;padding:25px}
 h1{font-size:42px;color:#b68cff;margin:0}
-header p{color:#c9bfdc}
-.card{background:#201a30;border:1px solid #493568;border-radius:18px;padding:20px;margin:18px 0}
-h2{font-size:20px;margin-top:0}
-input[type=file],input[type=url]{width:100%;padding:14px;border-radius:10px;border:1px solid #665080;background:#171222;color:white;margin:10px 0}
-button{width:100%;padding:15px;border:0;border-radius:10px;background:#9b5cff;color:white;font-size:16px;font-weight:bold;margin-top:10px}
-button:active{opacity:.8}
-.note{font-size:13px;color:#bdb1d0;line-height:1.5}
-#status{color:#d4b8ff;line-height:1.5}
-video{width:100%;margin-top:15px;border-radius:12px;display:none}
-.features{line-height:2;color:#e0d5f5}
-footer{text-align:center;color:#9488a8;font-size:12px;padding:25px}
+.card{background:#201a30;border:1px solid #493568;border-radius:17px;padding:20px;margin:18px 0}
+h2{font-size:20px}
+input{width:100%;padding:13px;margin:8px 0;border-radius:9px;background:#171222;color:white;border:1px solid #665080}
+button{width:100%;padding:15px;margin-top:12px;border:0;border-radius:10px;background:#9b5cff;color:white;font-size:16px;font-weight:bold}
+video{width:100%;margin-top:12px;border-radius:12px}
+.note{color:#c5b9d5;font-size:13px;line-height:1.5}
+#result{display:none;margin-top:15px}
+a{color:#d5b7ff}
 </style>
 </head>
 <body>
 <main>
 <header>
 <h1>CLIPZONE</h1>
-<p>Tu contenido. Tus mejores clips. Automáticamente.</p>
+<p>Tus mejores momentos en clips</p>
 </header>
 
 <section class="card">
 <h2>🎬 1. Sube tu video</h2>
-<p class="note">Selecciona un video guardado en tu celular.</p>
-<input type="file" id="videoFile" accept="video/*">
-<video id="preview" controls></video>
-<p id="fileStatus" class="note"></p>
+<input type="file" id="file" accept="video/*">
+<video id="video" controls playsinline></video>
+<p id="duration" class="note">Esperando video...</p>
 </section>
 
 <section class="card">
-<h2>🔗 2. Pega el enlace de un video</h2>
-<p class="note">YouTube, TikTok, Facebook, Twitch o Kick.</p>
-<input type="url" id="videoLink" placeholder="Pega aquí el enlace del video">
-<button onclick="checkLink()">Agregar enlace</button>
-<p id="linkStatus" class="note"></p>
-</section>
+<h2>✂️ 2. Crear tu clip</h2>
+<p class="note">Elige el segundo donde empieza y termina tu clip.</p>
 
-<section class="card">
-<h2>✨ Lo que tendrá Clipzone</h2>
-<div class="features">
-✓ Detección de momentos interesantes<br>
-✓ Detección de momentos graciosos<br>
-✓ Creación automática de clips<br>
-✓ Subtítulos automáticos<br>
-✓ Formato vertical para TikTok<br>
-✓ Descargas sin marca de agua
+<label>Inicio (segundos)</label>
+<input type="number" id="start" min="0" step="0.1" value="0">
+
+<label>Final (segundos)</label>
+<input type="number" id="end" min="0" step="0.1" value="15">
+
+<button id="create">CREAR CLIP</button>
+<p id="status" class="note">Selecciona un video para comenzar.</p>
+
+<div id="result">
+<h3>¡Tu clip está listo!</h3>
+<a id="download" download="clipzone.webm">⬇️ DESCARGAR MI CLIP</a>
+<video id="output" controls playsinline></video>
 </div>
 </section>
 
 <section class="card">
-<h2>🤖 Inteligencia artificial</h2>
-<p id="status">La interfaz está lista. El motor de inteligencia artificial y el procesamiento de videos y enlaces todavía están en desarrollo.</p>
+<h2>🔗 3. Pegar enlace</h2>
+<input type="url" id="link" placeholder="Pega un enlace de Kick, YouTube, TikTok...">
+<button id="check">COMPROBAR ENLACE</button>
+<p id="linkStatus" class="note"></p>
 </section>
 
-<footer>CLIPZONE · Crea clips a tu manera</footer>
+<section class="card">
+<h2>🤖 Próximas funciones de IA</h2>
+<p class="note">
+• Detectar momentos graciosos.<br>
+• Encontrar los mejores momentos.<br>
+• Crear clips automáticamente.<br>
+• Añadir subtítulos.<br>
+• Formato vertical para TikTok.<br>
+• Procesar enlaces compatibles.
+</p>
+</section>
 </main>
 
 <script>
-const videoFile=document.getElementById("videoFile");
-const preview=document.getElementById("preview");
+const file=document.getElementById("file");
+const video=document.getElementById("video");
+const start=document.getElementById("start");
+const end=document.getElementById("end");
+const status=document.getElementById("status");
+let fileURL=null;
 
-videoFile.addEventListener("change",function(){
-if(this.files.length){
-preview.src=URL.createObjectURL(this.files[0]);
-preview.style.display="block";
-document.getElementById("fileStatus").textContent="Video seleccionado: "+this.files[0].name+". La vista previa está disponible.";
-}
+file.addEventListener("change",()=>{
+  if(!file.files.length)return;
+  if(fileURL)URL.revokeObjectURL(fileURL);
+  fileURL=URL.createObjectURL(file.files[0]);
+  video.src=fileURL;
+  document.getElementById("result").style.display="none";
+
+  video.onloadedmetadata=()=>{
+    document.getElementById("duration").textContent=
+      "Duración: "+video.duration.toFixed(1)+" segundos";
+    start.value=0;
+    end.value=Math.min(15,Math.floor(video.duration));
+    status.textContent="Video listo para recortar.";
+  };
 });
 
-function checkLink(){
-const field=document.getElementById("videoLink");
-const value=field.value.trim();
-const status=document.getElementById("linkStatus");
-if(!value){
-status.textContent="Primero pega un enlace.";
-return;
-}
-try{
-const url=new URL(value);
-const domains=["youtube.com","youtu.be","tiktok.com","facebook.com","fb.watch","twitch.tv","kick.com"];
-const valid=domains.some(domain=>url.hostname===domain||url.hostname.endsWith("."+domain));
-if(!valid){
-status.textContent="Ese enlace no parece ser de una de las plataformas admitidas.";
-return;
-}
-status.textContent="Enlace agregado correctamente a la interfaz. La conexión para analizar y generar clips todavía debe desarrollarse.";
-}catch(e){
-status.textContent="Por favor, pega un enlace válido.";
-}
-}
+document.getElementById("create").addEventListener("click",async()=>{
+  if(!video.src){
+    status.textContent="Primero selecciona un video.";
+    return;
+  }
+
+  const a=Number(start.value);
+  const b=Number(end.value);
+
+  if(!Number.isFinite(a)||!Number.isFinite(b)||
+     a<0||b<=a||b>video.duration){
+    status.textContent="Revisa el inicio y el final del recorte.";
+    return;
+  }
+
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){
+    status.textContent="Tu navegador no permite crear clips con esta herramienta. Prueba con Chrome actualizado.";
+    return;
+  }
+
+  const canvas=document.createElement("canvas");
+  canvas.width=video.videoWidth;
+  canvas.height=video.videoHeight;
+  const ctx=canvas.getContext("2d");
+
+  const source=video.captureStream?
+    video.captureStream():
+    video.mozCaptureStream();
+
+  if(!source){
+    status.textContent="No se pudo acceder al audio del video.";
+    return;
+  }
+
+  const canvasStream=canvas.captureStream(30);
+  const tracks=[
+    ...canvasStream.getVideoTracks(),
+    ...source.getAudioTracks()
+  ];
+  const combined=new MediaStream(tracks);
+
+  const types=[
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm"
+  ];
+
+  const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+  if(!mime){
+    status.textContent="Este navegador no admite el formato de grabación.";
+    return;
+  }
+
+  status.textContent="Preparando tu clip...";
+
+  try{
+    video.pause();
+
+    if(Math.abs(video.currentTime-a)>0.05){
+      await new Promise(resolve=>{
+        video.addEventListener("seeked",resolve,{once:true});
+        video.currentTime=a;
+      });
+    }
+
+    const chunks=[];
+    const recorder=new MediaRecorder(combined,{mimeType:mime});
+
+    recorder.ondataavailable=e=>{
+      if(e.data.size>0)chunks.push(e.data);
+    };
+
+    recorder.onstop=()=>{
+      const blob=new Blob(chunks,{type:mime});
+      const url=URL.createObjectURL(blob);
+      const download=document.getElementById("download");
+      download.href=url;
+      download.download="clipzone.webm";
+      document.getElementById("output").src=url;
+      document.getElementById("result").style.display="block";
+      status.textContent="¡Clip creado correctamente!";
+      canvasStream.getTracks().forEach(t=>t.stop());
+      source.getTracks().forEach(t=>t.stop());
+    };
+
+    let animation;
+    function draw(){
+      if(video.readyState>=2){
+        ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      }
+      if(!recorder.state||recorder.state!=="recording")return;
+      animation=requestAnimationFrame(draw);
+    }
+
+    recorder.start(250);
+    draw();
+
+    await video.play();
+
+    const stopTimer=setInterval(()=>{
+      if(video.currentTime>=b||video.ended){
+        clearInterval(stopTimer);
+        cancelAnimationFrame(animation);
+        video.pause();
+        if(recorder.state==="recording")recorder.stop();
+      }
+    },100);
+
+    status.textContent="Creando tu clip. No cierres esta página...";
+  }catch(error){
+    status.textContent="No se pudo crear el clip. Intenta con un video más corto.";
+    video.pause();
+  }
+});
+
+document.getElementById("check").addEventListener("click",()=>{
+  const value=document.getElementById("link").value.trim();
+  const result=document.getElementById("linkStatus");
+
+  if(!value){
+    result.textContent="Pega primero un enlace.";
+    return;
+  }
+
+  try{
+    const url=new URL(value);
+    const domains=["youtube.com","youtu.be","tiktok.com",
+      "facebook.com","fb.watch","twitch.tv","kick.com"];
+
+    const valid=domains.some(d=>
+      url.hostname===d||url.hostname.endsWith("."+d));
+
+    result.textContent=valid?
+      "Enlace reconocido. La conexión para obtener y procesar el video todavía está pendiente.":
+      "Plataforma no reconocida.";
+  }catch(e){
+    result.textContent="Enlace no válido.";
+  }
+});
 </script>
 </body>
 </html>
