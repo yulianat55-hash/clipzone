@@ -1,75 +1,106 @@
 
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CLIPZONE</title>
+<title>Clipzone</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#100e19;color:white;font-family:Arial,sans-serif}
-header{background:#191528;padding:22px}
-.logo{font-size:30px;font-weight:bold;color:#a98aff}
-main{max-width:700px;margin:auto;padding:20px}
-h1{font-size:30px}
-p{color:#c5bfd2;line-height:1.5}
-.panel{background:#201b30;border:1px solid #493b62;border-radius:16px;padding:20px;margin-top:20px}
-.upload{border:2px dashed #9067e9;border-radius:14px;padding:30px;text-align:center}
-button,.button{background:#8256ed;color:white;padding:13px 20px;border:0;border-radius:10px;font-weight:bold;cursor:pointer}
-input{margin-top:15px;max-width:100%}
-video{width:100%;margin-top:20px;border-radius:12px}
-.features{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.feature{background:#302744;padding:15px;border-radius:12px}
-footer{text-align:center;padding:30px;color:#999}
+body{margin:0;background:#100d1b;color:white;font-family:Arial,sans-serif;padding:22px}
+main{max-width:650px;margin:auto}
+header{text-align:center;padding:25px 10px}
+h1{font-size:42px;color:#b68cff;margin:0}
+header p{color:#c9bfdc}
+.card{background:#201a30;border:1px solid #493568;border-radius:18px;padding:20px;margin:18px 0}
+h2{font-size:20px;margin-top:0}
+input[type=file],input[type=url]{width:100%;padding:14px;border-radius:10px;border:1px solid #665080;background:#171222;color:white;margin:10px 0}
+button{width:100%;padding:15px;border:0;border-radius:10px;background:#9b5cff;color:white;font-size:16px;font-weight:bold;margin-top:10px}
+button:active{opacity:.8}
+.note{font-size:13px;color:#bdb1d0;line-height:1.5}
+#status{color:#d4b8ff;line-height:1.5}
+video{width:100%;margin-top:15px;border-radius:12px;display:none}
+.features{line-height:2;color:#e0d5f5}
+footer{text-align:center;color:#9488a8;font-size:12px;padding:25px}
 </style>
 </head>
 <body>
-<header>
-<div class="logo">✂ CLIPZONE</div>
-<p>Tu estudio personal de clips con IA</p>
-</header>
 <main>
-<h1>¡Crea clips increíbles!</h1>
-<p>Convierte tus videos largos en contenido para TikTok, Reels y Shorts.</p>
+<header>
+<h1>CLIPZONE</h1>
+<p>Tu contenido. Tus mejores clips. Automáticamente.</p>
+</header>
 
-<section class="panel">
-<h3>🎬 Selecciona tu video</h3>
-<div class="upload">
-<p>Sube un video desde tu celular</p>
+<section class="card">
+<h2>🎬 1. Sube tu video</h2>
+<p class="note">Selecciona un video guardado en tu celular.</p>
 <input type="file" id="videoFile" accept="video/*">
-<p id="status">Esperando video...</p>
-</div>
-<video id="preview" controls playsinline hidden></video>
+<video id="preview" controls></video>
+<p id="fileStatus" class="note"></p>
 </section>
 
-<section class="panel">
-<h3>✨ Herramientas de Clipzone</h3>
-<div class="features">
-<div class="feature">🎯<br><b>Mejores momentos</b></div>
-<div class="feature">😂<br><b>Momentos graciosos</b></div>
-<div class="feature">💬<br><b>Subtítulos IA</b></div>
-<div class="feature">📱<br><b>Formato vertical</b></div>
-<div class="feature">✂️<br><b>Cortes automáticos</b></div>
-<div class="feature">⬇️<br><b>Descargar clips</b></div>
-</div>
-<p>Próximamente: conexión con inteligencia artificial para analizar y recortar videos.</p>
+<section class="card">
+<h2>🔗 2. Pega el enlace de un video</h2>
+<p class="note">YouTube, TikTok, Facebook, Twitch o Kick.</p>
+<input type="url" id="videoLink" placeholder="Pega aquí el enlace del video">
+<button onclick="checkLink()">Agregar enlace</button>
+<p id="linkStatus" class="note"></p>
 </section>
-<footer>CLIPZONE STUDIO © 2026</footer>
+
+<section class="card">
+<h2>✨ Lo que tendrá Clipzone</h2>
+<div class="features">
+✓ Detección de momentos interesantes<br>
+✓ Detección de momentos graciosos<br>
+✓ Creación automática de clips<br>
+✓ Subtítulos automáticos<br>
+✓ Formato vertical para TikTok<br>
+✓ Descargas sin marca de agua
+</div>
+</section>
+
+<section class="card">
+<h2>🤖 Inteligencia artificial</h2>
+<p id="status">La interfaz está lista. El motor de inteligencia artificial y el procesamiento de videos y enlaces todavía están en desarrollo.</p>
+</section>
+
+<footer>CLIPZONE · Crea clips a tu manera</footer>
 </main>
+
 <script>
-const input=document.getElementById('videoFile');
-const video=document.getElementById('preview');
-const status=document.getElementById('status');
-let oldURL;
-input.addEventListener('change',()=>{
-const file=input.files[0];
-if(!file)return;
-if(oldURL)URL.revokeObjectURL(oldURL);
-oldURL=URL.createObjectURL(file);
-video.src=oldURL;
-video.hidden=false;
-status.textContent="Video seleccionado: "+file.name;
+const videoFile=document.getElementById("videoFile");
+const preview=document.getElementById("preview");
+
+videoFile.addEventListener("change",function(){
+if(this.files.length){
+preview.src=URL.createObjectURL(this.files[0]);
+preview.style.display="block";
+document.getElementById("fileStatus").textContent="Video seleccionado: "+this.files[0].name+". La vista previa está disponible.";
+}
 });
+
+function checkLink(){
+const field=document.getElementById("videoLink");
+const value=field.value.trim();
+const status=document.getElementById("linkStatus");
+if(!value){
+status.textContent="Primero pega un enlace.";
+return;
+}
+try{
+const url=new URL(value);
+const domains=["youtube.com","youtu.be","tiktok.com","facebook.com","fb.watch","twitch.tv","kick.com"];
+const valid=domains.some(domain=>url.hostname===domain||url.hostname.endsWith("."+domain));
+if(!valid){
+status.textContent="Ese enlace no parece ser de una de las plataformas admitidas.";
+return;
+}
+status.textContent="Enlace agregado correctamente a la interfaz. La conexión para analizar y generar clips todavía debe desarrollarse.";
+}catch(e){
+status.textContent="Por favor, pega un enlace válido.";
+}
+}
 </script>
 </body>
 </html>
