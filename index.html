@@ -1,310 +1,98 @@
-
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clipzone</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;padding:20px;background:#100d1b;color:white;font-family:Arial}
-main{max-width:650px;margin:auto}
-header{text-align:center;padding:25px}
-h1{font-size:42px;color:#b68cff;margin:0}
-.card{background:#201a30;border:1px solid #493568;border-radius:17px;padding:20px;margin:18px 0}
-h2{font-size:20px}
-input{width:100%;padding:13px;margin:8px 0;border-radius:9px;background:#171222;color:white;border:1px solid #665080}
-button{width:100%;padding:15px;margin-top:12px;border:0;border-radius:10px;background:#9b5cff;color:white;font-size:16px;font-weight:bold}
-video{width:100%;margin-top:12px;border-radius:12px}
-.note{color:#c5b9d5;font-size:13px;line-height:1.5}
-#result{display:none;margin-top:15px}
-a{color:#d5b7ff}
-</style>
-</head>
-<body>
-<main>
-<header>
-<h1>CLIPZONE</h1>
-<p>Tus mejores momentos en clips</p>
-</header>
-
-<section class="card">
-<h2>🎬 1. Sube tu video</h2>
-<input type="file" id="file" accept="video/*">
-<video id="video" controls playsinline></video>
-<p id="duration" class="note">Esperando video...</p>
-</section>
-
-<section class="card">
-<h2>✂️ 2. Crear tu clip</h2>
-<p class="note">Elige dónde empieza y termina tu clip.</p>
-<label>Inicio (segundos)</label>
-<input type="number" id="start" min="0" step="0.1" value="0">
-<label>Final (segundos)</label>
-<input type="number" id="end" min="0" step="0.1" value="15">
-<button id="create">CREAR CLIP</button>
-<p id="status" class="note">Selecciona un video para comenzar.</p>
-<div id="result">
-<h3>¡Tu clip está listo!</h3>
-<a id="download" download="clipzone.webm">⬇️ DESCARGAR MI CLIP</a>
-<video id="output" controls playsinline></video>
-</div>
-</section>
-
-<section class="card">
-<h2>🔗 3. Pegar enlace</h2>
-<input type="url" id="link" placeholder="Pega un enlace de Kick, YouTube, TikTok...">
-<button id="check">COMPROBAR ENLACE</button>
-<p id="linkStatus" class="note"></p>
-</section>
-
-<section class="card">
-<h2>🤖 Próximas funciones de IA</h2>
-<p class="note">
-• Detectar momentos graciosos.<br>
-• Encontrar los mejores momentos.<br>
-• Crear clips automáticamente.<br>
-• Añadir subtítulos.<br>
-• Formato vertical para TikTok.<br>
-• Procesar enlaces compatibles.
-</p>
-</section>
-</main>
-
 <script>
-const file=document.getElementById("file");
-const video=document.getElementById("video");
-const start=document.getElementById("start");
-const end=document.getElementById("end");
-const status=document.getElementById("status");
-let fileURL=null;
-let outputURL=null;
+    const createBtn = document.getElementById("create");
 
-file.addEventListener("change",()=>{
-  if(!file.files.length)return;
+    if (createBtn) {
+      const analyzeButton = document.createElement("button");
+      analyzeButton.type = "button";
+      analyzeButton.textContent = "🔎 BUSCAR MEJORES MOMENTOS";
+      createBtn.insertAdjacentElement("afterend", analyzeButton);
 
-  if(fileURL)URL.revokeObjectURL(fileURL);
-  fileURL=URL.createObjectURL(file.files[0]);
-  video.src=fileURL;
-  document.getElementById("result").style.display="none";
+      const suggestions = document.createElement("div");
+      suggestions.className = "note";
+      analyzeButton.insertAdjacentElement("afterend", suggestions);
 
-  video.onloadedmetadata=()=>{
-    document.getElementById("duration").textContent=
-      "Duración: "+video.duration.toFixed(1)+" segundos";
-    start.value=0;
-    end.value=Math.min(15,Math.floor(video.duration));
-    status.textContent="Video listo para recortar.";
-  };
-});
+      analyzeButton.addEventListener("click", async () => {
+        const fileInput = document.getElementById("file");
+        const startInput = document.getElementById("start");
+        const endInput = document.getElementById("end");
+        const videoEl = document.getElementById("video") || document.querySelector("video");
 
-document.getElementById("create").addEventListener("click",async()=>{
-  if(!video.src){
-    status.textContent="Primero selecciona un video.";
-    return;
-  }
+        if (!fileInput || !fileInput.files.length) {
+          suggestions.textContent = "Primero sube un video.";
+          return;
+        }
 
-  const a=Number(start.value);
-  const b=Number(end.value);
+        const selected = fileInput.files[0];
+        analyzeButton.disabled = true;
+        suggestions.textContent = "Analizando el sonido... espera un momento.";
 
-  if(!Number.isFinite(a)||!Number.isFinite(b)||
-     a<0||b<=a||b>video.duration){
-    status.textContent="Revisa el inicio y el final del recorte.";
-    return;
-  }
+        let ctx;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx({ sampleRate: 16000 });
+          const buffer = await ctx.decodeAudioData(await selected.arrayBuffer());
+          const data = buffer.getChannelData(0);
+          const step = Math.floor(buffer.sampleRate * 0.5);
+          const moments = [];
 
-  if(typeof video.captureStream!=="function"){
-    status.textContent="Este navegador no permite capturar el audio y video juntos. Prueba con Chrome actualizado.";
-    return;
-  }
+          for (let i = 0; i < data.length; i += step) {
+            let sum = 0;
+            const limit = Math.min(i + step, data.length);
+            for (let j = i; j < limit; j++) sum += data[j] * data[j];
+            const volume = Math.sqrt(sum / (limit - i));
+            moments.push({ time: i / buffer.sampleRate, volume });
+          }
 
-  const types=[
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-    "video/webm"
-  ];
-  const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+          if (!moments.length) {
+            suggestions.textContent = "El video no contiene pista de audio.";
+            return;
+          }
 
-  if(!mime){
-    status.textContent="Tu navegador no admite este formato de grabación.";
-    return;
-  }
+          const average = moments.reduce((s, m) => s + m.volume, 0) / moments.length;
+          const candidates = moments
+            .filter(m => m.volume > average * 1.8 && m.volume > 0.025)
+            .sort((a, b) => b.volume - a.volume);
 
-  status.textContent="Preparando el recorte...";
-  document.getElementById("result").style.display="none";
+          const chosen = [];
+          for (const m of candidates) {
+            if (chosen.every(c => Math.abs(c.time - m.time) > 12)) {
+              chosen.push(m);
+            }
+            if (chosen.length === 5) break;
+          }
 
-  let stream;
-  let recorder;
-
-  try{
-    video.pause();
-
-    if(Math.abs(video.currentTime-a)>0.05){
-      await new Promise((resolve,reject)=>{
-        const done=()=>resolve();
-        video.addEventListener("seeked",done,{once:true});
-        video.currentTime=a;
-        setTimeout(()=>reject(new Error("No se pudo buscar el inicio")),10000);
+          suggestions.innerHTML = "";
+          if (!chosen.length) {
+            suggestions.textContent = "No encontramos picos de sonido claros. Prueba con otro video.";
+          } else {
+            suggestions.innerHTML = "<p>Momentos sugeridos:</p>";
+            chosen.sort((a, b) => a.time - b.time).forEach((m, index) => {
+              const button = document.createElement("button");
+              button.type = "button";
+              const seconds = Math.max(0, Math.floor(m.time - 5));
+              button.textContent = `Momento ${index + 1} — ${Math.floor(m.time)} segundos`;
+              button.onclick = () => {
+                if (startInput) startInput.value = seconds;
+                if (endInput && videoEl && !isNaN(videoEl.duration)) {
+                  endInput.value = Math.min(seconds + 15, Math.floor(videoEl.duration));
+                }
+                if (videoEl) {
+                  videoEl.currentTime = seconds;
+                  videoEl.play();
+                }
+              };
+              suggestions.appendChild(button);
+            });
+          }
+        } catch (error) {
+          console.error("Error analizando audio:", error);
+          suggestions.textContent = "No se pudo analizar este video. Prueba con uno más corto o con pista de audio.";
+        } finally {
+          if (ctx && ctx.state !== "closed") await ctx.close();
+          analyzeButton.disabled = false;
+        }
       });
     }
-
-    // Capturamos el audio y el video originales juntos.
-    stream=video.captureStream();
-
-    if(!stream.getVideoTracks().length){
-      throw new Error("No se encontró la pista de video");
-    }
-
-    recorder=new MediaRecorder(stream,{mimeType:mime});
-    const chunks=[];
-
-    recorder.ondataavailable=e=>{
-      if(e.data.size>0)chunks.push(e.data);
-    };
-
-    recorder.onstop=()=>{
-      const blob=new Blob(chunks,{type:mime});
-
-      if(outputURL)URL.revokeObjectURL(outputURL);
-      outputURL=URL.createObjectURL(blob);
-
-      const download=document.getElementById("download");
-      download.href=outputURL;
-      download.download="clipzone.webm";
-      document.getElementById("output").src=outputURL;
-      document.getElementById("result").style.display="block";
-      status.textContent="¡Clip creado! Revisa que el audio esté sincronizado.";
-
-      stream.getTracks().forEach(t=>t.stop());
-    };
-
-    recorder.onerror=()=>{
-      status.textContent="Ocurrió un error al grabar. Intenta de nuevo.";
-      stream.getTracks().forEach(t=>t.stop());
-    };
-
-    recorder.start(250);
-    await video.play();
-
-    status.textContent="Creando clip sin separar el audio del video...";
-
-    const stopWhenReady=()=>{
-      if(video.currentTime>=b||video.ended){
-        video.pause();
-        video.removeEventListener("timeupdate",stopWhenReady);
-        if(recorder.state==="recording")recorder.stop();
-      }
-    };
-
-    video.addEventListener("timeupdate",stopWhenReady);
-    video.addEventListener("ended",stopWhenReady);
-
-  }catch(error){
-    if(recorder&&recorder.state==="recording")recorder.stop();
-    else if(stream)stream.getTracks().forEach(t=>t.stop());
-
-    video.pause();
-    status.textContent="No se pudo crear el clip en este navegador. Intenta nuevamente.";
-  }
-});
-
-document.getElementById("check").addEventListener("click",()=>{
-  const value=document.getElementById("link").value.trim();
-  const result=document.getElementById("linkStatus");
-
-  if(!value){
-    result.textContent="Pega primero un enlace.";
-    return;
-  }
-
-  try{
-    const url=new URL(value);
-    const domains=["youtube.com","youtu.be","tiktok.com",
-      "facebook.com","fb.watch","twitch.tv","kick.com"];
-
-    const valid=domains.some(d=>
-      url.hostname===d||url.hostname.endsWith("."+d));
-
-    result.textContent=valid?
-      "Enlace reconocido. La conexión para procesarlo todavía está pendiente.":
-      "Plataforma no reconocida.";
-  }catch(e){
-    result.textContent="Enlace no válido.";
-  }
-});
-</script>
+  </script>
 </body>
-  <script>
-const analyzeButton=document.createElement("button");
-analyzeButton.textContent="🔎 BUSCAR MEJORES MOMENTOS";
-document.getElementById("create").insertAdjacentElement("afterend",analyzeButton);
-
-const suggestions=document.createElement("div");
-suggestions.className="note";
-analyzeButton.insertAdjacentElement("afterend",suggestions);
-
-analyzeButton.addEventListener("click",async()=>{
-  const fileInput=document.getElementById("file");
-  if(!fileInput.files.length){
-    suggestions.textContent="Primero sube un video.";
-    return;
-  }
-
-  const selected=fileInput.files[0];
-  analyzeButton.disabled=true;
-  suggestions.textContent="Analizando el sonido... espera un momento.";
-
-  try{
-    const AudioCtx=window.AudioContext||window.webkitAudioContext;
-    const ctx=new AudioCtx();
-    const buffer=await ctx.decodeAudioData(await selected.arrayBuffer());
-    const data=buffer.getChannelData(0);
-    const step=Math.floor(buffer.sampleRate*0.5);
-    let moments=[];
-
-    for(let i=0;i<data.length;i+=step){
-      let sum=0;
-      const limit=Math.min(i+step,data.length);
-      for(let j=i;j<limit;j++)sum+=data[j]*data[j];
-      const volume=Math.sqrt(sum/(limit-i));
-      moments.push({time:i/buffer.sampleRate,volume});
-    }
-
-    const average=moments.reduce((s,m)=>s+m.volume,0)/moments.length;
-    const candidates=moments
-      .filter(m=>m.volume>average*1.8 && m.volume>0.025)
-      .sort((a,b)=>b.volume-a.volume);
-
-    const chosen=[];
-    for(const m of candidates){
-      if(chosen.every(c=>Math.abs(c.time-m.time)>12)){
-        chosen.push(m);
-      }
-      if(chosen.length===5)break;
-    }
-
-    suggestions.innerHTML="";
-    if(!chosen.length){
-      suggestions.textContent="No encontramos picos de sonido claros. Prueba con otro video.";
-    }else{
-      suggestions.innerHTML="<p>Momentos sugeridos:</p>";
-      chosen.sort((a,b)=>a.time-b.time).forEach((m,index)=>{
-        const button=document.createElement("button");
-        const seconds=Math.max(0,m.time-5);
-        button.textContent="Momento "+(index+1)+" — "+Math.floor(m.time)+" segundos";
-        button.onclick=()=>{
-          start.value=seconds;
-          end.value=Math.min(seconds+15,video.duration);
-          video.currentTime=seconds;
-          video.play();
-        };
-        suggestions.appendChild(button);
-      });
-    }
-    await ctx.close();
-  }catch(error){
-    suggestions.textContent="No se pudo analizar este video. Prueba con uno más corto.";
-  }
-  analyzeButton.disabled=false;
-});
-</script>
 </html>
