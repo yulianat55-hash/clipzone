@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clipzone IA</title>
+<title>Clipzone IA · HD</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:20px;background:#100d1b;color:white;font-family:Arial}
@@ -34,7 +34,7 @@ a{display:inline-block;padding:12px 18px;background:#00c896;color:#081c15;font-w
 <main>
 <header>
 <h1>CLIPZONE IA</h1>
-<p>Editor inteligente de clips y momentos virales en tu navegador</p>
+<p>Editor inteligente de clips en Alta Definición</p>
 </header>
 
 <section class="card">
@@ -68,23 +68,35 @@ a{display:inline-block;padding:12px 18px;background:#00c896;color:#081c15;font-w
   </div>
 </div>
 
-<label>Formato de salida</label>
-<select id="format">
-  <option value="original">🖥️ Original (16:9 / Horizontal)</option>
-  <option value="tiktok">📱 Vertical para TikTok / Reels (9:16 con fondo blur)</option>
-</select>
+<div class="grid-2">
+  <div>
+    <label>Formato de salida</label>
+    <select id="format">
+      <option value="original">🖥️ Original (Resolución nativa)</option>
+      <option value="tiktok">📱 Vertical TikTok / Reels (1080×1920)</option>
+    </select>
+  </div>
+  <div>
+    <label>Calidad de exportación</label>
+    <select id="quality">
+      <option value="high">✨ Alta Calidad (8 Mbps · Full HD)</option>
+      <option value="ultra">💎 Ultra Nitidez (14 Mbps · Máximo)</option>
+      <option value="medium">⚡ Ligera (4 Mbps · Rápida)</option>
+    </select>
+  </div>
+</div>
 
 <div class="check-row">
   <input type="checkbox" id="subtitlesCheck">
-  <label for="subtitlesCheck" style="margin:0;cursor:pointer;">💬 Añadir subtítulos automáticos en vivo (requiere micrófono/audio activo en Chrome)</label>
+  <label for="subtitlesCheck" style="margin:0;cursor:pointer;">💬 Añadir subtítulos automáticos en vivo (requiere micrófono activo en Chrome)</label>
 </div>
 
-<button type="button" id="create">🎬 CREAR CLIP</button>
+<button type="button" id="create">🎬 CREAR CLIP EN HD</button>
 <p id="status" class="note">Selecciona un video para comenzar.</p>
 
 <div id="result">
-  <h3>¡Tu clip está listo!</h3>
-  <a id="download" download="clipzone.webm">⬇️ DESCARGAR MI CLIP</a>
+  <h3>¡Tu clip HD está listo!</h3>
+  <a id="download" download="clipzone_hd.webm">⬇️ DESCARGAR MI CLIP</a>
   <video id="output" controls playsinline></video>
 </div>
 </section>
@@ -105,6 +117,7 @@ const end = document.getElementById("end");
 const status = document.getElementById("status");
 const suggestions = document.getElementById("suggestions");
 const formatSelect = document.getElementById("format");
+const qualitySelect = document.getElementById("quality");
 const subtitlesCheck = document.getElementById("subtitlesCheck");
 
 let fileURL = null;
@@ -121,14 +134,14 @@ file.addEventListener("change", () => {
 
   video.onloadedmetadata = () => {
     document.getElementById("duration").textContent =
-      "Duración: " + video.duration.toFixed(1) + " segundos";
+      `Duración: ${video.duration.toFixed(1)}s · Resolución detectada: ${video.videoWidth}×${video.videoHeight}px`;
     start.value = 0;
     end.value = Math.min(15, Math.floor(video.duration));
     status.textContent = "Video listo. Usa la IA o elige los segundos manualmente.";
   };
 });
 
-// 2. MOTOR DE ANÁLISIS ACÚSTICO (MEJORES MOMENTOS Y MOMENTOS GRACIOSOS)
+// 2. MOTOR DE ANÁLISIS ACÚSTICO
 async function analizarAudio(modo = "best") {
   if (!file.files.length) {
     suggestions.textContent = "Primero sube un video.";
@@ -147,7 +160,7 @@ async function analizarAudio(modo = "best") {
     ctx = new AudioCtx({ sampleRate: 16000 });
     const buffer = await ctx.decodeAudioData(await file.files[0].arrayBuffer());
     const data = buffer.getChannelData(0);
-    const step = Math.floor(buffer.sampleRate * 0.25); // Ventanas de 0.25s para detectar ráfagas
+    const step = Math.floor(buffer.sampleRate * 0.25);
     const frames = [];
 
     for (let i = 0; i < data.length; i += step) {
@@ -162,7 +175,6 @@ async function analizarAudio(modo = "best") {
     let candidates = [];
 
     if (modo === "funny") {
-      // Las risas/reacciones tienen múltiples pulsos cortos seguidos (alta varianza local)
       for (let i = 2; i < frames.length - 2; i++) {
         const ventana = frames.slice(i - 2, i + 3).map(f => f.rms);
         const maxV = Math.max(...ventana);
@@ -173,7 +185,6 @@ async function analizarAudio(modo = "best") {
         }
       }
     } else {
-      // Mejores momentos: picos sostenidos de alta intensidad
       candidates = frames
         .filter(f => f.rms > avg * 1.8 && f.rms > 0.025)
         .map(f => ({ time: f.time, score: f.rms }));
@@ -228,12 +239,11 @@ async function analizarAudio(modo = "best") {
 document.getElementById("btnBest").addEventListener("click", () => analizarAudio("best"));
 document.getElementById("btnFunny").addEventListener("click", () => analizarAudio("funny"));
 
-// 3. CREAR CLIP AUTOMÁTICO (DETECTA TOP #1 Y EXPORTA)
+// 3. CREAR CLIP AUTOMÁTICO
 document.getElementById("btnAutoClip").addEventListener("click", async () => {
   const momentos = await analizarAudio("best");
   if (!momentos.length) return;
 
-  // Elegir el de mayor puntuación
   const top = [...momentos].sort((a, b) => b.score - a.score)[0];
   const sec = Math.max(0, Math.floor(top.time - 4));
   start.value = sec;
@@ -241,7 +251,7 @@ document.getElementById("btnAutoClip").addEventListener("click", async () => {
   document.getElementById("create").click();
 });
 
-// 4. GENERADOR DE CLIP (SOPORTA 16:9, TIKTOK 9:16 Y SUBTÍTULOS EN CANVAS)
+// 4. GENERADOR DE CLIP EN ALTA CALIDAD (FULL HD + ALTO BITRATE + 60 FPS)
 document.getElementById("create").addEventListener("click", async () => {
   if (!video.src) {
     status.textContent = "Primero selecciona un video.";
@@ -257,15 +267,31 @@ document.getElementById("create").addEventListener("click", async () => {
 
   const esTikTok = formatSelect.value === "tiktok";
   const usarSubs = subtitlesCheck.checked;
-  const types = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+
+  // Asignación de Bitrate según calidad elegida
+  const bitrateMap = {
+    ultra: 14_000_000, // 14 Mbps
+    high: 8_000_000,   // 8 Mbps
+    medium: 4_000_000  // 4 Mbps
+  };
+  const videoBitrate = bitrateMap[qualitySelect.value] || 8_000_000;
+
+  // Priorizar códec VP9 o H.264 por hardware para máxima nitidez
+  const types = [
+    "video/webm;codecs=vp9,opus",
+    "video/mp4;codecs=avc1,mp4a.40.2",
+    "video/webm;codecs=h264,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm"
+  ];
   const mime = types.find(t => MediaRecorder.isTypeSupported(t));
 
   if (!mime) {
-    status.textContent = "Tu navegador no soporta exportación WebM. Usa Chrome o Edge.";
+    status.textContent = "Tu navegador no soporta exportación de video. Usa Chrome o Edge actualizado.";
     return;
   }
 
-  status.textContent = "Preparando renderizado...";
+  status.textContent = "Preparando renderizado en Alta Definición...";
   document.getElementById("result").style.display = "none";
 
   let stream, recorder, animId, recognition;
@@ -281,7 +307,6 @@ document.getElementById("create").addEventListener("click", async () => {
       });
     }
 
-    // Configurar reconocimiento de voz si se activaron subtítulos
     if (usarSubs && ("webkitSpeechRecognition" in window || "SpeechRecognition" in window)) {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       recognition = new SpeechRec();
@@ -295,22 +320,30 @@ document.getElementById("create").addEventListener("click", async () => {
       try { recognition.start(); } catch (e) {}
     }
 
-    // Si es formato TikTok o lleva subtítulos, renderizamos sobre Canvas
     if (esTikTok || usarSubs) {
       const canvas = document.createElement("canvas");
-      canvas.width = esTikTok ? 720 : (video.videoWidth || 1280);
-      canvas.height = esTikTok ? 1280 : (video.videoHeight || 720);
-      const ctx2d = canvas.getContext("2d");
+      // Full HD 1080x1920 para vertical o resolución nativa exacta del video original
+      canvas.width = esTikTok ? 1080 : (video.videoWidth || 1920);
+      canvas.height = esTikTok ? 1920 : (video.videoHeight || 1080);
+
+      const ctx2d = canvas.getContext("2d", { alpha: false });
+      ctx2d.imageSmoothingEnabled = true;
+      ctx2d.imageSmoothingQuality = "high";
+
+      // Mini-canvas auxiliar para generar el fondo desenfocado sin afectar los FPS ni la nitidez
+      const bgCanvas = document.createElement("canvas");
+      bgCanvas.width = 180;
+      bgCanvas.height = 320;
+      const bgCtx = bgCanvas.getContext("2d", { alpha: false });
 
       const dibujarFrame = () => {
         if (esTikTok) {
-          // Fondo desenfocado ampliado
-          ctx2d.save();
-          ctx2d.filter = "blur(22px) brightness(0.55)";
-          ctx2d.drawImage(video, -canvas.width * 0.4, 0, canvas.width * 1.8, canvas.height);
-          ctx2d.restore();
+          // 1. Dibujar fondo suavizado rápido desde el mini-canvas
+          bgCtx.filter = "blur(8px) brightness(0.5)";
+          bgCtx.drawImage(video, -40, 0, bgCanvas.width + 80, bgCanvas.height);
+          ctx2d.drawImage(bgCanvas, 0, 0, canvas.width, canvas.height);
 
-          // Video principal centrado manteniendo proporción
+          // 2. Dibujar video principal a máxima nitidez 1080p centrado
           const ratio = video.videoWidth / video.videoHeight;
           const drawW = canvas.width;
           const drawH = drawW / ratio;
@@ -320,23 +353,25 @@ document.getElementById("create").addEventListener("click", async () => {
           ctx2d.drawImage(video, 0, 0, canvas.width, canvas.height);
         }
 
-        // Dibujar subtítulos estilo TikTok si hay texto detectado
+        // 3. Dibujar subtítulos nítidos escalados a 1080p
         if (usarSubs && textoSubtitulo) {
-          ctx2d.font = "bold 34px Arial";
+          const fontSize = Math.round(canvas.width * 0.048);
+          ctx2d.font = `900 ${fontSize}px Arial`;
           ctx2d.textAlign = "center";
           const yPos = esTikTok ? canvas.height * 0.78 : canvas.height * 0.88;
-          ctx2d.lineWidth = 7;
+          ctx2d.lineWidth = Math.max(6, Math.round(fontSize * 0.2));
           ctx2d.strokeStyle = "black";
-          ctx2d.strokeText(textoSubtitulo, canvas.width / 2, yPos, canvas.width - 60);
+          ctx2d.strokeText(textoSubtitulo, canvas.width / 2, yPos, canvas.width - 80);
           ctx2d.fillStyle = "#ffe600";
-          ctx2d.fillText(textoSubtitulo, canvas.width / 2, yPos, canvas.width - 60);
+          ctx2d.fillText(textoSubtitulo, canvas.width / 2, yPos, canvas.width - 80);
         }
 
         animId = requestAnimationFrame(dibujarFrame);
       };
       dibujarFrame();
 
-      const canvasStream = canvas.captureStream(30);
+      // Captura fluida a 60 FPS
+      const canvasStream = canvas.captureStream(60);
       const videoAudioStream = video.captureStream();
       const audioTracks = videoAudioStream.getAudioTracks();
       stream = new MediaStream([
@@ -347,7 +382,13 @@ document.getElementById("create").addEventListener("click", async () => {
       stream = video.captureStream();
     }
 
-    recorder = new MediaRecorder(stream, { mimeType: mime });
+    // Configurar MediaRecorder con alto bitrate de video y audio
+    recorder = new MediaRecorder(stream, {
+      mimeType: mime,
+      videoBitsPerSecond: videoBitrate,
+      audioBitsPerSecond: 192_000
+    });
+
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
 
@@ -359,20 +400,21 @@ document.getElementById("create").addEventListener("click", async () => {
       if (outputURL) URL.revokeObjectURL(outputURL);
       outputURL = URL.createObjectURL(blob);
 
+      const ext = mime.includes("mp4") ? "mp4" : "webm";
       const download = document.getElementById("download");
       download.href = outputURL;
-      download.download = esTikTok ? "clipzone_tiktok_9x16.webm" : "clipzone.webm";
+      download.download = esTikTok ? `clipzone_tiktok_1080p.${ext}` : `clipzone_hd.${ext}`;
       document.getElementById("output").src = outputURL;
       document.getElementById("result").style.display = "block";
-      status.textContent = "✅ ¡Clip generado exitosamente!";
+      status.textContent = `✅ ¡Clip HD listo! (${(blob.size / (1024 * 1024)).toFixed(2)} MB · ${(videoBitrate / 1_000_000)} Mbps)`;
       stream.getTracks().forEach(t => t.stop());
     };
 
     recorder.start(250);
     await video.play();
     status.textContent = esTikTok
-      ? "📱 Grabando clip vertical 9:16 para TikTok..."
-      : "🎬 Grabando clip...";
+      ? "📱 Renderizando en Full HD Vertical (1080×1920 @ 60fps)..."
+      : "🎬 Grabando en Alta Definición...";
 
     const stopWhenReady = () => {
       if (video.currentTime >= b || video.ended) {
